@@ -1,6 +1,6 @@
-use std::collections::{HashMap, HashSet};
-use sha2::{Digest, Sha256};
 use crate::types::{Block, QuorumCertificate, Vote};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, HashSet};
 
 pub struct HotStuff2Core {
     pub node_id: String,
@@ -26,7 +26,8 @@ impl HotStuff2Core {
             transactions: Vec::new(),
             justify_qc: QuorumCertificate {
                 view: 0,
-                block_hash: "0000000000000000000000000000000000000000000000000000000000000000".to_string(),
+                block_hash: "0000000000000000000000000000000000000000000000000000000000000000"
+                    .to_string(),
                 signers: vec!["genesis".to_string()],
                 aggregated_sig: "genesis-sig".to_string(),
                 timestamp: 0,

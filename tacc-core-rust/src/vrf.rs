@@ -20,13 +20,13 @@ pub fn compute_vrf_score(node_id: &str, round: u64, seed: &str) -> VRFResult {
     // Challenge and response simulation matching RFC 9381 proof struct (Gamma, c, s)
     let mut proof_hasher = Sha256::new();
     proof_hasher.update(b"RFC9381_ECVRF_PROOF_PROOF_DST");
-    proof_hasher.update(&h_gamma);
+    proof_hasher.update(h_gamma);
     proof_hasher.update(node_id.as_bytes());
     let proof_digest = proof_hasher.finalize();
 
     let mut output_hasher = Sha256::new();
     output_hasher.update(b"RFC9381_ECVRF_PROOF_TO_HASH_DST");
-    output_hasher.update(&proof_digest);
+    output_hasher.update(proof_digest);
     let output_digest = output_hasher.finalize();
 
     let mut score_bytes = [0u8; 8];
@@ -66,4 +66,20 @@ pub fn select_committee(
     let leader = committee.first().cloned().unwrap_or_default();
 
     (committee, leader, results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vrf_sortition_is_deterministic_and_unique() {
+        let nodes: Vec<String> = (0..30).map(|i| format!("node-{i}")).collect();
+        let (c1, l1, _) = select_committee(&nodes, 7, "epoch-seed", 15);
+        let (c2, l2, _) = select_committee(&nodes, 7, "epoch-seed", 15);
+        assert_eq!(c1, c2);
+        assert_eq!(l1, l2);
+        assert_eq!(c1.len(), 15);
+        assert_eq!(c1[0], l1);
+    }
 }

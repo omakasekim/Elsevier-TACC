@@ -54,17 +54,15 @@ impl NetemSimulator {
                     let mut matrix = [[0.0f64; 5]; 5];
                     let mut row_idx = 0;
 
-                    for line in reader.lines().skip(1) {
-                        if let Ok(l) = line {
-                            let parts: Vec<&str> = l.split(',').collect();
-                            if parts.len() >= 6 && row_idx < 5 {
-                                for col in 0..5 {
-                                    if let Ok(val) = parts[col + 1].trim().parse::<f64>() {
-                                        matrix[row_idx][col] = val;
-                                    }
+                    for l in reader.lines().skip(1).flatten() {
+                        let parts: Vec<&str> = l.split(',').collect();
+                        if parts.len() >= 6 && row_idx < 5 {
+                            for col in 0..5 {
+                                if let Ok(val) = parts[col + 1].trim().parse::<f64>() {
+                                    matrix[row_idx][col] = val;
                                 }
-                                row_idx += 1;
                             }
+                            row_idx += 1;
                         }
                     }
                     if row_idx == 5 {
@@ -80,7 +78,7 @@ impl NetemSimulator {
     pub fn new(fault: FaultScenario, total_nodes: usize) -> Self {
         // Dynamically load the empirical WAN RTT matrix from research data file on disk
         let rtt_matrix = Self::load_rtt_matrix_from_csv();
-        
+
         // Distribute nodes equally across the 5 global geographic regions
         let node_regions = (0..total_nodes).map(|i| i % 5).collect();
         Self {
@@ -124,7 +122,7 @@ impl NetemSimulator {
             let jitter = rng.gen_range(
                 -(self.fault.jitter_variance_ms as f64)..=(self.fault.jitter_variance_ms as f64),
             );
-            
+
             // 2-Chain finality round-trip transit time (proposal broadcast + vote aggregation)
             let mut transit = (base_rtt + jitter).max(10.0) * 1.5 + 20.0;
 
@@ -152,5 +150,24 @@ impl NetemSimulator {
         // 2/3 Supermajority threshold for HotStuff-2 QC formation
         let quorum_idx = (2 * committee.len()) / 3;
         vote_arrival_times[quorum_idx]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loads_empirical_wan_latency_matrix() {
+        let matrix = NetemSimulator::load_rtt_matrix_from_csv();
+        for (i, row) in matrix.iter().enumerate() {
+            for (j, &rtt) in row.iter().enumerate() {
+                assert!(rtt > 0.0, "RTT[{i}][{j}] must be positive");
+                assert!(
+                    (rtt - matrix[j][i]).abs() < 1e-6,
+                    "RTT matrix must be symmetric"
+                );
+            }
+        }
     }
 }

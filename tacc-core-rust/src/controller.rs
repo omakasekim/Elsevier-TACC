@@ -88,12 +88,11 @@ impl AdaptiveController {
         }
 
         let mut new_p = self.params.clone();
-        let note;
 
         // Dynamic Delta Tuning: Delta = gamma * P99
         let gamma = if timeout_rate > 0.10 { 2.0 } else { 1.6 };
-        let target_delta = ((p99 as f64 * gamma) as u64)
-            .clamp(self.params.min_delta_ms, self.params.max_delta_ms);
+        let target_delta =
+            ((p99 as f64 * gamma) as u64).clamp(self.params.min_delta_ms, self.params.max_delta_ms);
 
         // Hysteresis on Delta: ignore jitter < 8%
         let delta_diff = (target_delta as f64 - self.params.delta_ms as f64).abs();
@@ -102,16 +101,16 @@ impl AdaptiveController {
         }
 
         // Dynamic Committee Size k Tuning
-        if timeout_rate >= 0.25 {
+        let note = if timeout_rate >= 0.25 {
             new_p.k = (self.params.k + 4).min(self.params.k_max);
             new_p.b = (self.params.b.saturating_sub(25)).max(self.params.min_b);
-            note = format!(
+            format!(
                 "congestion mitigation: timeout_rate={:.2}, expand k={}, shrink B={}",
                 timeout_rate, new_p.k, new_p.b
-            );
+            )
         } else if timeout_rate > 0.05 {
             new_p.k = (self.params.k + 1).min(self.params.k_max);
-            note = format!("slight jitter: expanding k={}", new_p.k);
+            format!("slight jitter: expanding k={}", new_p.k)
         } else if (p99 as f64) < (self.params.delta_ms as f64) * 0.45 {
             if self.params.k > self.params.k_min {
                 new_p.k = (self.params.k - 1).max(self.params.k_min);
@@ -119,13 +118,13 @@ impl AdaptiveController {
             if new_p.b < self.params.max_b {
                 new_p.b = (self.params.b + 20).min(self.params.max_b);
             }
-            note = format!(
+            format!(
                 "stable low-latency: shrinking k toward k_min={}, expand B={}",
                 self.params.k_min, new_p.b
-            );
+            )
         } else {
-            note = format!("equilibrium: p99={}ms", p99);
-        }
+            format!("equilibrium: p99={}ms", p99)
+        };
 
         // STRICT ENFORCEMENT OF SECURITY BOUND
         if new_p.k < self.params.k_min {
@@ -150,5 +149,50 @@ impl AdaptiveController {
 
         self.last_note = note;
         self.last_note.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn security_floor_and_emergency_rollback_hold() {
+        let mut ctrl = AdaptiveController::new("tacc", 0.20, 1e-9);
+        assert_eq!(ctrl.params.k_min, 199);
+        assert!(ctrl.params.k >= ctrl.params.k_min);
+
+        for r in 1..=30 {
+            ctrl.update(RoundResult {
+                round: r,
+                view: r,
+                latency_ms: 80,
+                is_timeout: false,
+                view_changed: false,
+                tps: 900.0,
+                committed: true,
+            });
+            assert!(
+                ctrl.params.k >= ctrl.params.k_min,
+                "k={} dropped below k_min={}",
+                ctrl.params.k,
+                ctrl.params.k_min
+            );
+        }
+
+        let mut storm = AdaptiveController::new("tacc", 0.20, 1e-9);
+        for r in 1..=4 {
+            storm.update(RoundResult {
+                round: r,
+                view: r,
+                latency_ms: 900,
+                is_timeout: r <= 2,
+                view_changed: r <= 2,
+                tps: 0.0,
+                committed: r > 2,
+            });
+        }
+        assert!(storm.params.safe_mode);
+        assert_eq!(storm.params.rollbacks, 1);
     }
 }

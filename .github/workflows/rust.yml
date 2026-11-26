@@ -6,9 +6,12 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Rust Consensus Engine Build & Test
+    name: Rust Consensus Engine Build, Clippy & Test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,9 +23,14 @@ jobs:
 
     - name: Set up Rust toolchain
       uses: dtolnay/rust-toolchain@stable
+      with:
+        components: rustfmt, clippy
 
-    - name: Cargo Check
-      run: cargo check --verbose
+    - name: Cargo Format Check
+      run: cargo fmt --all -- --check
+
+    - name: Cargo Clippy
+      run: cargo clippy --all-targets -- -D warnings
 
     - name: Run Rust Tests
       run: cargo test --verbose

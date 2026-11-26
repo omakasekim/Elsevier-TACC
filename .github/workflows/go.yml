@@ -1,5 +1,4 @@
-# This workflow will build and test the TACC Go consensus node (tacc-node)
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
+# This workflow builds and verifies the TACC Go consensus node (tacc-node)
 
 name: Go
 
@@ -9,9 +8,12 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Go Consensus Node Build & Test
+    name: Go Consensus Node Vet, Race Test & Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,9 +32,11 @@ jobs:
     - name: Verify Go dependencies
       run: go mod verify
 
+    - name: Vet Go packages
+      run: go vet ./...
+
     - name: Build tacc-node
       run: go build -v ./...
 
-    - name: Run Consensus & Cryptography Tests
-      run: go test -v ./...
-
+    - name: Run Consensus & Cryptography Tests with Race Detector
+      run: go test -race -v ./...

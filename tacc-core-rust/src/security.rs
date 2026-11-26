@@ -1,5 +1,5 @@
-/// Exact Binomial and Hypergeometric probability calculation with log-gamma space
-/// to prevent factorial overflow for large N and k.
+//! Exact Binomial and Hypergeometric probability calculation with log-gamma space
+//! to prevent factorial overflow for large N and k.
 
 // Stirling approximation / Lanczos approximation of ln(Gamma(z))
 pub fn ln_gamma(x: f64) -> f64 {
@@ -8,15 +8,15 @@ pub fn ln_gamma(x: f64) -> f64 {
     }
     // Lanczos coefficients (g=7, N=9)
     let p = [
-        0.99999999999980993,
-        676.5203681218851,
-        -1259.1392167224028,
-        771.32342877765313,
-        -176.61502916214059,
-        12.507343278686905,
-        -0.13857109526572012,
-        9.9843695780195716e-6,
-        1.5056327351493116e-7,
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
     ];
     let z = x - 1.0;
     let mut a = p[0];
@@ -125,5 +125,28 @@ impl SecurityEvaluator {
             }
         }
         (max_k, self.calculate_p_bad(max_k))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lanczos_log_factorial_matches_exact_values() {
+        assert!((log_factorial(5) - 120.0_f64.ln()).abs() < 1e-12);
+        assert!((log_factorial(10) - 3_628_800.0_f64.ln()).abs() < 1e-11);
+    }
+
+    #[test]
+    fn hypergeometric_and_binomial_bounds_match_go_solver() {
+        let eval = SecurityEvaluator::new(500, 0.20, 1e-9);
+        let (k_min, p_bad) = eval.find_k_min(4, 256);
+        assert_eq!(k_min, 199);
+        assert!(p_bad <= 1e-9);
+        assert!(eval.calculate_p_bad(k_min - 1) > 1e-9);
+        assert!(
+            hypergeometric_bad_probability(500, 100, 0.20) < binomial_bad_probability(100, 0.20)
+        );
     }
 }

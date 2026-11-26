@@ -84,7 +84,9 @@ async fn main() {
     );
     println!("===============================================================================");
     println!("[SECURITY] Mathematical Security Guarantee: Byzantine Failure Rate <= 1e-9 Preserved at all times.");
-    println!("[PASS] Verified HotStuff-2 2-Chain commit integrity & RFC 9381 pseudorandom sortition.");
+    println!(
+        "[PASS] Verified HotStuff-2 2-Chain commit integrity & RFC 9381 pseudorandom sortition."
+    );
 }
 
 struct ModeResult {
@@ -112,7 +114,7 @@ async fn run_mode(mode: &str, rounds: usize, fault: FaultScenario) -> ModeResult
         let (leader_idx, committee, is_static_dos) = if mode == "static" {
             // Static HotStuff-2: predictable round-robin leader, static committee
             let l_idx = ((round - 1) as usize) % total_nodes;
-            let is_dos = netem.fault.dos_target_active && (l_idx % 5 == 0);
+            let is_dos = netem.fault.dos_target_active && l_idx.is_multiple_of(5);
             let comm: Vec<usize> = (0..25).map(|i| (l_idx + i) % total_nodes).collect();
             (l_idx, comm, is_dos)
         } else {
@@ -125,7 +127,10 @@ async fn run_mode(mode: &str, rounds: usize, fault: FaultScenario) -> ModeResult
                 .unwrap_or(0);
             let comm: Vec<usize> = committee_strs
                 .iter()
-                .filter_map(|s| s.strip_prefix("node-").and_then(|v| v.parse::<usize>().ok()))
+                .filter_map(|s| {
+                    s.strip_prefix("node-")
+                        .and_then(|v| v.parse::<usize>().ok())
+                })
                 .collect();
             // VRF conceals leader identity until proposal time, immunizing against targeted DoS
             (l_idx, comm, false)
@@ -142,7 +147,8 @@ async fn run_mode(mode: &str, rounds: usize, fault: FaultScenario) -> ModeResult
         );
 
         // Physical message propagation & quorum latency evaluation across 5 continents
-        let quorum_lat = netem.simulate_quorum_latency(round, leader_idx, &committee, is_static_dos);
+        let quorum_lat =
+            netem.simulate_quorum_latency(round, leader_idx, &committee, is_static_dos);
 
         let delta = ctrl.params.delta_ms as f64;
         let is_timeout = quorum_lat > delta;

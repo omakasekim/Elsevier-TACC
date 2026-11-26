@@ -1,12 +1,16 @@
 # TACC: Trilemma-Aware Adaptive Committee Consensus
 
+[![Rust CI](https://github.com/omakasekim/Elsevier-TACC/actions/workflows/rust.yml/badge.svg)](https://github.com/omakasekim/Elsevier-TACC/actions/workflows/rust.yml)
+[![Go CI](https://github.com/omakasekim/Elsevier-TACC/actions/workflows/go.yml/badge.svg)](https://github.com/omakasekim/Elsevier-TACC/actions/workflows/go.yml)
+[![CI](https://github.com/omakasekim/Elsevier-TACC/actions/workflows/ci.yml/badge.svg)](https://github.com/omakasekim/Elsevier-TACC/actions/workflows/ci.yml)
+
 ### Replication Artifacts and Experimental Datasets
 **Accompanying Research Manuscript Submitted to:**  
 *Elsevier Journal of Parallel and Distributed Computing (JPDC)*  
 **Author:** Jeffrey Kim  
 **Affiliation:** Department of Computer Science and Engineering, Hanyang University, Seoul, Republic of Korea  
 **Contact:** `jk9576@hanyang.ac.kr`  
-**Repository:** [https://gitlab.com/jk9576/Elsevier-TACC](https://gitlab.com/jk9576/Elsevier-TACC)
+**Repository:** [https://github.com/omakasekim/Elsevier-TACC](https://github.com/omakasekim/Elsevier-TACC)
 
 ---
 
