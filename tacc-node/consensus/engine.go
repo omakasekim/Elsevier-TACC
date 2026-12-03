@@ -29,6 +29,8 @@ type ConsensusEngine struct {
 	Netem    *network.WANNetem
 
 	Balances      map[string]uint64
+	// Nonces holds, per sender address, the nonce its next transaction must carry.
+	Nonces      map[string]uint64
 	Mempool       []types.Transaction
 	Metrics       []types.Telemetry
 	RecentLatMs   []float64
@@ -66,12 +68,20 @@ func NewEngine(id string, net *network.P2PNode, mode string, rho, epsilon float6
 		Net:           net,
 		Netem:         netem,
 		Balances:      make(map[string]uint64),
+		Nonces:        make(map[string]uint64),
 		Mempool:       make([]types.Transaction, 0),
 		Metrics:       make([]types.Telemetry, 0, 512),
 		RecentLatMs:   make([]float64, 0, 32),
 		csvPath:       csvPath,
 		LastFinalized: core.LastFinalizedHash(),
 	}
+}
+
+// NextNonce is the nonce the next transaction from address must carry.
+func (e *ConsensusEngine) NextNonce(address string) uint64 {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.Nonces[address]
 }
 
 // Status returns a thread-safe snapshot of the full node state.
@@ -339,9 +349,21 @@ func (e *ConsensusEngine) Execute() (applied int, dropped int) {
 
 	for _, tx := range e.Mempool {
 		// Every transaction must carry a valid ML-DSA-65 signature by the key behind its sender address.
-		msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice)
+		msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice, tx.Nonce)
 		if !crypto.VerifySignature(tx.Sender, tx.PublicKey, msg, tx.Signature) {
 			dropped++
+			continue
+		}
+
+		// A sender's transactions apply in nonce order, each exactly once: an older nonce is a replay or a
+		// duplicate and is dropped, a later one waits for the ones before it.
+		next := e.Nonces[tx.Sender]
+		if tx.Nonce < next {
+			dropped++
+			continue
+		}
+		if tx.Nonce > next {
+			remaining = append(remaining, tx)
 			continue
 		}
 
@@ -354,6 +376,7 @@ func (e *ConsensusEngine) Execute() (applied int, dropped int) {
 			continue
 		}
 
+		e.Nonces[tx.Sender] = next + 1
 		e.Balances[tx.Sender] -= total
 		e.Balances[tx.Receiver] += tx.Amount
 		e.Balances["System-Reward"] += fee

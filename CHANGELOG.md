@@ -8,6 +8,7 @@ Frozen empirical datasets (`data/`) and smart contracts (`contracts/`) are prese
 ### Security
 - Transaction signatures in `tacc-node` are ML-DSA-65 (FIPS 204, post-quantum, Go's `crypto/mldsa`) instead of ECDSA P-256, signed under the context `TACC-TX-v2`. An address is now the hex SHA-256 of the account's public key, and a transaction carries it in a new `public_key` field.
 - A signature is now required. Before, it was checked only if it was exactly 128 hex characters, so a transaction with any other value (or none) could spend from any funded address. `/submit` now rejects it with 400 and `Execute` drops it. The benchmark's figures are unaffected: its filler transactions never applied (their sender holds no balance).
+- Transactions carry a signed `nonce` (the sender's count of earlier transactions). The node applies a sender's transactions in nonce order, each exactly once, so a signed transfer can no longer be replayed: `/submit` rejects a stale nonce with 400 and `Execute` drops it. `GET /nonce?address=<address>` returns the next nonce.
 - Go 1.27 is required (for `crypto/mldsa`). Frozen datasets and contracts are unchanged; the ECVRF sortition (no standardized post-quantum VRF) and `TACCVerifier.sol` (`ecrecover`, secp256k1 on the EVM) stay as published.
 
 ## [1.0.1] - 2026-11-27
