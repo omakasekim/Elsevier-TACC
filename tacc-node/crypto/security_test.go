@@ -12,7 +12,7 @@ func signedTx(t *testing.T) (priv *mldsa.PrivateKey, addr, pubHex, msg, sig stri
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg = TxSigningMessage(addr, "receiver", 42, "memo", 3)
+	msg = TxSigningMessage(addr, "receiver", 42, "memo", 3, 0)
 	sig, err = SignTransaction(priv, msg)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestTransactionSignatureRoundTrip(t *testing.T) {
 
 func TestTamperedTransactionsAreRejected(t *testing.T) {
 	_, addr, pub, msg, sig := signedTx(t)
-	if VerifySignature(addr, pub, TxSigningMessage(addr, "receiver", 4200, "memo", 3), sig) {
+	if VerifySignature(addr, pub, TxSigningMessage(addr, "receiver", 4200, "memo", 3, 0), sig) {
 		t.Fatal("a changed amount was accepted")
 	}
 	flipped := []byte(sig)
@@ -43,6 +43,9 @@ func TestTamperedTransactionsAreRejected(t *testing.T) {
 	}
 	if VerifySignature(addr, pub, msg, string(flipped)) {
 		t.Fatal("a changed signature was accepted")
+	}
+	if VerifySignature(addr, pub, TxSigningMessage(addr, "receiver", 42, "memo", 3, 1), sig) {
+		t.Fatal("a signature was accepted for another nonce")
 	}
 	if VerifySignature(addr, pub, msg, sig[:len(sig)-2]) || VerifySignature(addr, pub, msg, "") {
 		t.Fatal("a truncated or missing signature was accepted")

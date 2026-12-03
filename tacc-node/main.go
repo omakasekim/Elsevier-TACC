@@ -61,6 +61,7 @@ func main() {
 	mux.HandleFunc("/events", handleEvents)
 	mux.HandleFunc("/mode", handleMode)
 	mux.HandleFunc("/fault", handleFault)
+	mux.HandleFunc("/nonce", handleNonce)
 	mux.HandleFunc("/benchmark", handleBenchmark)
 	mux.Handle("/", http.FileServer(http.Dir("dashboard")))
 
@@ -102,9 +103,13 @@ func handleSubmit(w http.ResponseWriter, r *http.Request) {
 	if tx.Timestamp == 0 {
 		tx.Timestamp = time.Now().UnixMilli()
 	}
-	msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice)
+	msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice, tx.Nonce)
 	if !crypto.VerifySignature(tx.Sender, tx.PublicKey, msg, tx.Signature) {
 		http.Error(w, "invalid signature: expected the sender's ML-DSA-65 public_key and signature, in hex", http.StatusBadRequest)
+		return
+	}
+	if next := engine.NextNonce(tx.Sender); tx.Nonce < next {
+		http.Error(w, fmt.Sprintf("stale nonce %d: the sender's next nonce is %d (see GET /nonce)", tx.Nonce, next), http.StatusBadRequest)
 		return
 	}
 	engine.AddTx(tx)
@@ -113,6 +118,21 @@ func handleSubmit(w http.ResponseWriter, r *http.Request) {
 		"status": "accepted",
 		"txid":   tx.ID,
 	})
+}
+
+// handleNonce answers GET /nonce?address=<hex address> with the nonce that address's next transaction must carry.
+func handleNonce(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	addr := r.URL.Query().Get("address")
+	if addr == "" {
+		http.Error(w, "address is required", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"address": addr, "next_nonce": engine.NextNonce(addr)})
 }
 
 func handleStatus(w http.ResponseWriter, r *http.Request) {

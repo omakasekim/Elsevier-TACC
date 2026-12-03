@@ -44,9 +44,10 @@ func PublicKeyHex(priv *mldsa.PrivateKey) string {
 	return hex.EncodeToString(priv.PublicKey().Bytes())
 }
 
-// TxSigningMessage is the exact text a transaction signature covers.
-func TxSigningMessage(sender, receiver string, amount uint64, data string, gasPrice uint64) string {
-	return fmt.Sprintf("%s|%s|%d|%s|%d", sender, receiver, amount, data, gasPrice)
+// TxSigningMessage is the exact text a transaction signature covers. The nonce makes every signed transfer
+// unique, so it can be applied only once.
+func TxSigningMessage(sender, receiver string, amount uint64, data string, gasPrice, nonce uint64) string {
+	return fmt.Sprintf("%s|%s|%d|%s|%d|%d", sender, receiver, amount, data, gasPrice, nonce)
 }
 
 // SignTransaction signs msg with priv and returns the hex signature.

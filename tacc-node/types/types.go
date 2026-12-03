@@ -10,6 +10,9 @@ type Transaction struct {
 	Amount    uint64 `json:"amount"`
 	Data      string `json:"data"`
 	GasPrice  uint64 `json:"gas_price"`
+	// Nonce is the sender's transaction count before this one (0 for the first). It is signed, and the node
+	// applies a sender's transactions only in nonce order, each once, so a signed transfer cannot be replayed.
+	Nonce uint64 `json:"nonce"`
 	// PublicKey is the sender's ML-DSA-65 public key (hex); its SHA-256 is the sender address.
 	PublicKey string `json:"public_key"`
 	// Signature is the sender's ML-DSA-65 signature (hex) over crypto.TxSigningMessage.
