@@ -1,6 +1,6 @@
 module tacc-node
 
-go 1.22
+go 1.27
 
 require (
 	github.com/libp2p/go-libp2p v0.33.2

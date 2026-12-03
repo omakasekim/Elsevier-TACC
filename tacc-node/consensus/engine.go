@@ -338,13 +338,11 @@ func (e *ConsensusEngine) Execute() (applied int, dropped int) {
 	remaining := make([]types.Transaction, 0, len(e.Mempool))
 
 	for _, tx := range e.Mempool {
-		// Verify signature if standard format; mock transactions in tests are accepted
-		if len(tx.Signature) == 128 {
-			msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice)
-			if !crypto.VerifySignature(tx.Sender, msg, tx.Signature) {
-				dropped++
-				continue
-			}
+		// Every transaction must carry a valid ML-DSA-65 signature by the key behind its sender address.
+		msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice)
+		if !crypto.VerifySignature(tx.Sender, tx.PublicKey, msg, tx.Signature) {
+			dropped++
+			continue
 		}
 
 		gas := uint64(21 + len(tx.Data))

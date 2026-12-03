@@ -140,7 +140,9 @@ func runSimulatedRounds(
 	viewChanges := 0
 
 	for r := 1; r <= rounds; r++ {
-		// Populate some transactions in mempool
+		// Unsigned filler: Execute drops it, as it drops any transaction without a valid ML-DSA-65 signature.
+		// The benchmark measures consensus latency and view changes, not execution (its sender holds no balance,
+		// so these transfers never applied, and TPS was 0, before signatures were enforced either).
 		for txIdx := 0; txIdx < 50; txIdx++ {
 			e.AddTx(types.Transaction{
 				ID:        fmt.Sprintf("tx-%d-%d", r, txIdx),
@@ -149,7 +151,7 @@ func runSimulatedRounds(
 				Amount:    10,
 				Data:      "bench",
 				GasPrice:  1,
-				Signature: "valid-sig",
+				Signature: "",
 				Timestamp: time.Now().UnixMilli(),
 			})
 		}

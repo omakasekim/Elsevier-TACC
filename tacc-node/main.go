@@ -34,7 +34,11 @@ func main() {
 	flag.Parse()
 	_ = os.MkdirAll("logs", 0755)
 
-	priv, addr := crypto.GenerateKeyPair()
+	priv, addr, err := crypto.GenerateKeyPair()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	nodePriv = priv
 	nodeAddr = addr
 	fmt.Println("==================================================")
@@ -98,12 +102,10 @@ func handleSubmit(w http.ResponseWriter, r *http.Request) {
 	if tx.Timestamp == 0 {
 		tx.Timestamp = time.Now().UnixMilli()
 	}
-	if len(tx.Signature) == 128 {
-		msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice)
-		if !crypto.VerifySignature(tx.Sender, msg, tx.Signature) {
-			http.Error(w, "invalid signature", http.StatusBadRequest)
-			return
-		}
+	msg := crypto.TxSigningMessage(tx.Sender, tx.Receiver, tx.Amount, tx.Data, tx.GasPrice)
+	if !crypto.VerifySignature(tx.Sender, tx.PublicKey, msg, tx.Signature) {
+		http.Error(w, "invalid signature: expected the sender's ML-DSA-65 public_key and signature, in hex", http.StatusBadRequest)
+		return
 	}
 	engine.AddTx(tx)
 	w.Header().Set("Content-Type", "application/json")

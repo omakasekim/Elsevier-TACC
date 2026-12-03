@@ -10,6 +10,9 @@ type Transaction struct {
 	Amount    uint64 `json:"amount"`
 	Data      string `json:"data"`
 	GasPrice  uint64 `json:"gas_price"`
+	// PublicKey is the sender's ML-DSA-65 public key (hex); its SHA-256 is the sender address.
+	PublicKey string `json:"public_key"`
+	// Signature is the sender's ML-DSA-65 signature (hex) over crypto.TxSigningMessage.
 	Signature string `json:"signature"`
 	Timestamp int64  `json:"timestamp"`
 }
